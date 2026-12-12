@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StockScan — QR Inventory Scanner</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: #071018; color: #e8f4f2; min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .glow { position: fixed; border-radius: 50%; filter: blur(110px); opacity: .5; pointer-events: none; }
+  .g1 { width: 520px; height: 520px; background: #0d9488; top: -180px; left: -120px; }
+  .g2 { width: 460px; height: 460px; background: #b45309; bottom: -200px; right: -100px; opacity: .35; }
+  .wrap { position: relative; max-width: 1120px; margin: 0 auto; padding: 44px 20px 70px; }
+  header { text-align: center; margin-bottom: 34px; }
+  .badge {
+    display: inline-block; padding: 6px 16px; border-radius: 999px;
+    border: 1px solid rgba(45,212,191,.45); color: #5eead4;
+    font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase;
+    background: rgba(13,148,136,.12);
+  }
+  h1 {
+    font-size: clamp(42px, 7vw, 68px); font-weight: 800; margin: 16px 0 8px;
+    background: linear-gradient(92deg, #5eead4, #fbbf24);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub { color: #9db8b4; font-size: 17px; max-width: 620px; margin: 0 auto; line-height: 1.55; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 30px 0; }
+  .stat, .card {
+    background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09);
+    border-radius: 20px; backdrop-filter: blur(14px);
+  }
+  .stat { padding: 20px; text-align: center; }
+  .stat b { display: block; font-size: 34px; color: #5eead4; }
+  .stat span { color: #9db8b4; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; }
+  .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; align-items: start; }
+  .card { padding: 26px; }
+  .card h2 { font-size: 20px; margin-bottom: 6px; }
+  .card p { color: #9db8b4; font-size: 14px; line-height: 1.55; margin-bottom: 18px; }
+  .drop {
+    border: 2px dashed rgba(94,234,212,.4); border-radius: 16px;
+    padding: 34px 18px; text-align: center; cursor: pointer; transition: .2s;
+    background: rgba(13,148,136,.06);
+  }
+  .drop:hover, .drop.over { border-color: #2dd4bf; background: rgba(13,148,136,.14); }
+  .drop .icon { font-size: 40px; display: block; margin-bottom: 8px; }
+  .drop small { color: #9db8b4; }
+  .row { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+  button, .btn {
+    border: none; cursor: pointer; border-radius: 12px; padding: 13px 22px;
+    font-size: 15px; font-weight: 700; text-decoration: none; display: inline-block;
+    transition: transform .15s, box-shadow .15s;
+  }
+  button:hover, .btn:hover { transform: translateY(-2px); }
+  .primary { background: linear-gradient(92deg, #14b8a6, #0d9488); color: #fff; box-shadow: 0 10px 26px rgba(20,184,166,.35); }
+  .amber { background: linear-gradient(92deg, #f59e0b, #d97706); color: #fff; box-shadow: 0 10px 26px rgba(245,158,11,.3); }
+  .ghost { background: rgba(255,255,255,.07); color: #e8f4f2; border: 1px solid rgba(255,255,255,.14); }
+  button:disabled { opacity: .55; cursor: wait; transform: none; }
+  #result { display: none; margin-top: 22px; }
+  #result img { width: 100%; border-radius: 14px; border: 1px solid rgba(255,255,255,.12); }
+  .found { font-size: 18px; font-weight: 700; margin: 16px 0 10px; color: #5eead4; }
+  .item {
+    display: flex; justify-content: space-between; gap: 12px; align-items: center;
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08);
+    border-radius: 12px; padding: 12px 16px; margin-bottom: 10px;
+  }
+  .item b { display: block; }
+  .item small { color: #9db8b4; word-break: break-all; }
+  .qty {
+    background: rgba(245,158,11,.16); color: #fbbf24; font-weight: 800;
+    padding: 6px 14px; border-radius: 999px; white-space: nowrap;
+  }
+  label { display: block; font-size: 13px; color: #9db8b4; margin: 14px 0 6px; letter-spacing: .5px; }
+  input {
+    width: 100%; padding: 12px 14px; border-radius: 11px; font-size: 15px;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); color: #fff;
+    outline: none;
+  }
+  input:focus { border-color: #2dd4bf; }
+  .full { width: 100%; margin-top: 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: #5eead4; padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,.12); }
+  td { padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,.06); color: #cfe3e0; }
+  .empty { color: #9db8b4; padding: 18px 0 4px; }
+  .error {
+    display: none; margin-top: 16px; padding: 13px 16px; border-radius: 12px;
+    background: rgba(220,38,38,.14); border: 1px solid rgba(248,113,113,.4); color: #fca5a5;
+  }
+  footer { text-align: center; color: #6b8580; margin-top: 44px; font-size: 13px; }
+  @media (max-width: 820px) {
+    .grid { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .stat b { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="glow g1"></div><div class="glow g2"></div>
+<div class="wrap">
+  <header>
+    <span class="badge">Computer Vision · OpenCV</span>
+    <h1>StockScan</h1>
+    <p class="sub">One shelf photo in. Every QR stock label read, logged plus ready to export. No scanner gun needed.</p>
+  </header>
+
+  <section class="stats">
+    <div class="stat"><b id="statTotal">0</b><span>Labels scanned</span></div>
+    <div class="stat"><b id="statSku">0</b><span>Unique SKUs</span></div>
+    <div class="stat"><b id="statLast">—</b><span>Found in last photo</span></div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Scan a shelf photo</h2>
+      <p>Upload a photo that shows one or many QR labels. StockScan finds each code, draws a numbered box around it, then saves the item to your stock log.</p>
+      <div class="drop" id="drop">
+        <span class="icon">▦</span>
+        <b id="dropText">Drop a photo here or click to choose</b><br>
+        <small>JPG or PNG · up to 12 MB</small>
+      </div>
+      <input type="file" id="photo" accept="image/*" hidden>
+      <div class="row">
+        <button class="primary" id="scanBtn">Scan photo</button>
+        <button class="amber" id="demoBtn">Try the demo shelf</button>
+      </div>
+      <div class="error" id="error"></div>
+      <div id="result">
+        <img id="marked" alt="Photo with numbered boxes around each QR code">
+        <div class="found" id="found"></div>
+        <div id="items"></div>
+      </div>
+    </section>
+
+    <div>
+      <section class="card">
+        <h2>Print a stock label</h2>
+        <p>Make a fresh QR label for new stock. Print it, stick it on the box, then scan it back in later.</p>
+        <form id="labelForm">
+          <label for="sku">SKU</label>
+          <input id="sku" name="sku" placeholder="SKU-101" required>
+          <label for="name">Item name</label>
+          <input id="name" name="name" placeholder="Notebook A5" required>
+          <label for="qty">Quantity</label>
+          <input id="qty" name="qty" type="number" min="1" placeholder="24" required>
+          <button class="primary full" type="submit">Download label PNG</button>
+        </form>
+      </section>
+
+      <section class="card" style="margin-top:20px">
+        <h2>Stock log</h2>
+        <p>Everything scanned so far, newest first.</p>
+        <div id="history"><p class="empty">Nothing scanned yet. Try the demo shelf.</p></div>
+        <div class="row">
+          <a class="btn ghost" href="/export.csv">Export CSV</a>
+          <button class="ghost" id="refreshBtn">Refresh</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer>StockScan · Flask + OpenCV + SQLite · Built by Ashna Irfan</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const drop = $("drop"), photo = $("photo");
+let chosen = null;
+
+drop.addEventListener("click", () => photo.click());
+photo.addEventListener("change", () => setFile(photo.files[0]));
+["dragover", "dragenter"].forEach(e => drop.addEventListener(e, ev => {
+  ev.preventDefault(); drop.classList.add("over");
+}));
+["dragleave", "drop"].forEach(e => drop.addEventListener(e, ev => {
+  ev.preventDefault(); drop.classList.remove("over");
+}));
+drop.addEventListener("drop", ev => setFile(ev.dataTransfer.files[0]));
+
+function setFile(file) {
+  if (!file) return;
+  chosen = file;
+  $("dropText").textContent = file.name;
+}
+
+function showError(msg) {
+  const box = $("error");
+  box.textContent = msg;
+  box.style.display = msg ? "block" : "none";
+}
+
+async function runScan(url, body) {
+  showError("");
+  $("scanBtn").disabled = $("demoBtn").disabled = true;
+  try {
+    const res = await fetch(url, { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Something went wrong.");
+    $("result").style.display = "block";
+    $("marked").src = data.image;
+    $("statLast").textContent = data.count;
+    $("found").textContent = data.count === 0
+      ? "No QR code could be read in that photo. Try a sharper, straighter shot."
+      : `Found ${data.count} label${data.count === 1 ? "" : "s"} in this photo`;
+    $("items").innerHTML = data.items.map((item, i) => `
+      <div class="item">
+        <div><b>${i + 1}. ${escapeHtml(item.name)}</b>
+        <small>${escapeHtml(item.sku || item.data)}</small></div>
+        ${item.qty ? `<span class="qty">Qty ${escapeHtml(item.qty)}</span>` : ""}
+      </div>`).join("");
+    loadHistory();
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    $("scanBtn").disabled = $("demoBtn").disabled = false;
+  }
+}
+
+$("scanBtn").addEventListener("click", () => {
+  if (!chosen) { showError("Please choose a photo first, or try the demo shelf."); return; }
+  const body = new FormData();
+  body.append("photo", chosen);
+  runScan("/scan", body);
+});
+$("demoBtn").addEventListener("click", () => runScan("/demo"));
+
+$("labelForm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const res = await fetch("/label", { method: "POST", body: new FormData(ev.target) });
+  if (!res.ok) { showError((await res.json()).error); return; }
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `label-${$("sku").value.trim()}.png`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+function escapeHtml(text) {
+  const div = document.createElement("div");
+  div.textContent = text || "";
+  return div.innerHTML;
+}
+
+async function loadHistory() {
+  const data = await (await fetch("/history")).json();
+  $("statTotal").textContent = data.total;
+  $("statSku").textContent = data.unique_skus;
+  if (!data.rows.length) return;
+  $("history").innerHTML = `<table>
+    <tr><th>SKU</th><th>Item</th><th>Qty</th><th>Scanned</th></tr>
+    ${data.rows.slice(0, 8).map(r => `<tr>
+      <td>${escapeHtml(r.sku || "—")}</td><td>${escapeHtml(r.name)}</td>
+      <td>${escapeHtml(r.qty || "—")}</td><td>${escapeHtml(r.scanned_at)}</td>
+    </tr>`).join("")}
+  </table>`;
+}
+$("refreshBtn").addEventListener("click", loadHistory);
+loadHistory();
+</script>
+</body>
+</html>
