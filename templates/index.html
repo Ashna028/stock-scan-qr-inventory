@@ -1,130 +1,346 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StockScan — QR Inventory Scanner</title>
+<meta name="description" content="One shelf photo in. StockScan reads every QR stock label in it, logs the items plus exports the stock list as CSV.">
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-    background: #071018; color: #e8f4f2; min-height: 100vh;
-    overflow-x: hidden;
+  :root{
+    --bg:#f4f8f3; --bg-soft:#e7f1e8; --card:#ffffff; --ink:#12291f; --muted:#5c7264;
+    --line:#d9e7da; --teal:#0d9488; --teal-dark:#0f766e; --amber:#f59e0b;
+    --amber-dark:#b45309; --red:#dc2626; --red-soft:#fee7e7;
+    --radius:20px; --shadow:0 16px 40px rgba(18,64,48,.11); --shadow-sm:0 6px 18px rgba(18,64,48,.08);
+    --grad:linear-gradient(120deg,#0d9488,#0f766e 52%,#f59e0b);
   }
-  .glow { position: fixed; border-radius: 50%; filter: blur(110px); opacity: .5; pointer-events: none; }
-  .g1 { width: 520px; height: 520px; background: #0d9488; top: -180px; left: -120px; }
-  .g2 { width: 460px; height: 460px; background: #b45309; bottom: -200px; right: -100px; opacity: .35; }
-  .wrap { position: relative; max-width: 1120px; margin: 0 auto; padding: 44px 20px 70px; }
-  header { text-align: center; margin-bottom: 34px; }
-  .badge {
-    display: inline-block; padding: 6px 16px; border-radius: 999px;
-    border: 1px solid rgba(45,212,191,.45); color: #5eead4;
-    font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase;
-    background: rgba(13,148,136,.12);
+  [data-theme="dark"]{
+    --bg:#0a1712; --bg-soft:#12241b; --card:#101f18; --ink:#e9f4ec; --muted:#9db8a8;
+    --line:#1f382b; --red-soft:#3d1a1a;
+    --shadow:0 16px 40px rgba(0,0,0,.38); --shadow-sm:0 6px 18px rgba(0,0,0,.3);
   }
-  h1 {
-    font-size: clamp(42px, 7vw, 68px); font-weight: 800; margin: 16px 0 8px;
-    background: linear-gradient(92deg, #5eead4, #fbbf24);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);min-height:100vh;
+    background:
+      radial-gradient(720px 380px at 6% -60px,rgba(13,148,136,.16),transparent 65%),
+      radial-gradient(760px 420px at 96% -40px,rgba(245,158,11,.15),transparent 65%),
+      radial-gradient(560px 360px at 50% 108%,rgba(13,148,136,.10),transparent 65%),
+      var(--bg);
+    transition:background .3s,color .3s}
+  .wrap{max-width:1140px;margin:0 auto;padding:0 18px}
+
+  .topbar{position:sticky;top:0;z-index:40;backdrop-filter:blur(14px);
+    background:color-mix(in srgb,var(--bg) 78%,transparent);border-bottom:1px solid var(--line)}
+  .topbar-in{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0}
+  .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)}
+  .brand img{width:42px;height:42px;border-radius:12px;box-shadow:var(--shadow-sm)}
+  .brand b{font-size:17px;letter-spacing:-.2px;display:block;line-height:1.15}
+  .brand span{font-size:12px;color:var(--muted);font-weight:600}
+  .top-actions{display:flex;align-items:center;gap:10px}
+  .chip-tech{font-size:12px;font-weight:700;letter-spacing:.4px;color:var(--teal-dark);
+    background:var(--bg-soft);border:1px solid var(--line);padding:7px 12px;border-radius:999px;white-space:nowrap}
+  [data-theme="dark"] .chip-tech{color:#5eead4}
+  .theme-btn{width:40px;height:40px;border-radius:12px;cursor:pointer;border:1px solid var(--line);
+    background:var(--card);color:var(--ink);display:grid;place-items:center;transition:transform .15s,border-color .15s}
+  .theme-btn:hover{transform:translateY(-1px);border-color:var(--teal)}
+  .theme-btn svg{width:19px;height:19px}
+  .theme-btn .sun{display:none}
+  [data-theme="dark"] .theme-btn .sun{display:block}
+  [data-theme="dark"] .theme-btn .moon{display:none}
+
+  .hero{display:grid;grid-template-columns:1.02fr .98fr;gap:34px;align-items:center;padding:42px 0 28px}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;
+    letter-spacing:1.1px;text-transform:uppercase;color:var(--teal-dark);
+    background:var(--bg-soft);border:1px solid var(--line);padding:7px 13px;border-radius:999px}
+  [data-theme="dark"] .eyebrow{color:#5eead4}
+  .eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--amber)}
+  h1{font-size:clamp(32px,4.6vw,50px);line-height:1.08;letter-spacing:-1px;font-weight:850;margin:18px 0 14px}
+  h1 .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lead{color:var(--muted);font-size:17px;line-height:1.65;max-width:530px}
+  .hero-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
+  .trust{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+  .trust span{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--muted);
+    background:var(--card);border:1px solid var(--line);padding:7px 12px;border-radius:999px}
+  .trust svg{width:14px;height:14px;color:var(--teal);flex:none}
+
+  .btn{border:none;border-radius:13px;padding:13px 24px;font-size:15px;font-weight:750;cursor:pointer;
+    font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    transition:transform .15s,box-shadow .15s,opacity .15s;text-decoration:none}
+  .btn svg{width:18px;height:18px;flex:none}
+  .btn-primary{background:var(--grad);color:#fff;box-shadow:0 10px 24px rgba(13,148,136,.30)}
+  .btn-primary:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 14px 30px rgba(13,148,136,.38)}
+  .btn-amber{background:linear-gradient(120deg,#f59e0b,#d97706);color:#fff;box-shadow:0 10px 24px rgba(245,158,11,.30)}
+  .btn-amber:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 14px 30px rgba(245,158,11,.38)}
+  .btn-ghost{background:var(--bg-soft);color:var(--ink);border:1px solid var(--line)}
+  .btn-ghost:hover{border-color:var(--teal);transform:translateY(-1px)}
+  .btn:disabled{opacity:.55;cursor:wait;transform:none;box-shadow:none}
+  .btn-block{width:100%}
+
+  /* Shelf preview panel */
+  .shelf-card{position:relative;border-radius:26px;overflow:hidden;box-shadow:var(--shadow);
+    background:linear-gradient(150deg,#0b2e27,#0e3d33 55%,#4a3208);color:#fff;padding:22px;min-height:352px}
+  .shelf-card::before{content:"";position:absolute;inset:0;
+    background:
+      radial-gradient(340px 200px at 16% 6%,rgba(45,212,191,.30),transparent 65%),
+      radial-gradient(360px 220px at 94% 98%,rgba(245,158,11,.34),transparent 65%)}
+  .shelf-head{position:relative;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .shelf-head b{font-size:14px;letter-spacing:.3px}
+  .shelf-head span{font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;
+    background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);padding:5px 10px;border-radius:999px}
+  .shelf-head span i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#2dd4bf;margin-right:6px}
+  .shelf-stage{position:relative;margin-top:16px;border-radius:18px;padding:20px 16px 8px;
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16)}
+  .corner{position:absolute;width:26px;height:26px;border:3px solid #2dd4bf;z-index:2}
+  .c-tl{top:8px;left:8px;border-right:none;border-bottom:none;border-radius:10px 0 0 0}
+  .c-tr{top:8px;right:8px;border-left:none;border-bottom:none;border-radius:0 10px 0 0}
+  .c-bl{bottom:8px;left:8px;border-right:none;border-top:none;border-radius:0 0 0 10px}
+  .c-br{bottom:8px;right:8px;border-left:none;border-top:none;border-radius:0 0 10px 0}
+  .label-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;position:relative}
+  .qr-label{background:#fff;color:#12291f;border-radius:14px;padding:12px 10px 10px;text-align:center;
+    box-shadow:0 10px 22px rgba(0,0,0,.25);position:relative;transition:transform .18s}
+  .qr-label:hover{transform:translateY(-3px)}
+  .qr-label .num{position:absolute;top:-9px;left:-7px;width:24px;height:24px;border-radius:50%;
+    background:var(--amber);color:#fff;font-size:13px;font-weight:850;display:grid;place-items:center;
+    box-shadow:0 4px 10px rgba(0,0,0,.3)}
+  .qr-label svg{width:64px;height:64px;display:block;margin:2px auto 8px}
+  .qr-label b{display:block;font-size:12.5px;line-height:1.25}
+  .qr-label small{display:block;color:#5c7264;font-size:11px;font-weight:700;margin-top:2px}
+  .qr-label .q{display:inline-block;margin-top:7px;background:#fef3c7;color:#92400e;font-size:11px;
+    font-weight:850;padding:3px 9px;border-radius:999px}
+  .shelf-line{height:8px;border-radius:6px;margin:14px 2px 10px;
+    background:linear-gradient(90deg,rgba(255,255,255,.10),rgba(255,255,255,.42),rgba(255,255,255,.10))}
+  .shelf-foot{position:relative;display:flex;justify-content:space-between;gap:10px;margin-top:14px;
+    font-size:12.5px;font-weight:700;color:rgba(255,255,255,.88)}
+  .shelf-foot b{color:#fbbf24}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:6px 0 26px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px;box-shadow:var(--shadow-sm);display:flex;gap:14px;align-items:center;
+    transition:transform .16s,box-shadow .16s}
+  .stat:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+  .stat .ic{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;color:#fff}
+  .stat .ic svg{width:22px;height:22px}
+  .ic-teal{background:linear-gradient(135deg,#14b8a6,#0f766e)}
+  .ic-amber{background:linear-gradient(135deg,#fbbf24,#d97706)}
+  .ic-green{background:linear-gradient(135deg,#34d399,#059669)}
+  .stat b{display:block;font-size:27px;letter-spacing:-.5px;line-height:1.1}
+  .stat span{color:var(--muted);font-size:12.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase}
+  .ring-wrap{position:relative;width:58px;height:58px;flex:none}
+  .ring-wrap svg{transform:rotate(-90deg)}
+  .ring-bg{stroke:var(--bg-soft)}
+  .ring-fg{stroke:url(#ringGrad);stroke-linecap:round;transition:stroke-dashoffset .7s ease}
+  .ring-wrap b{position:absolute;inset:0;display:grid;place-items:center;font-size:14px}
+
+  .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;align-items:start;padding-bottom:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:24px;
+    padding:26px;box-shadow:var(--shadow-sm)}
+  .card-head{display:flex;gap:14px;align-items:flex-start;margin-bottom:18px}
+  .card-head .ic{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;color:#fff}
+  .card-head .ic svg{width:22px;height:22px}
+  .card h2{font-size:20px;letter-spacing:-.3px}
+  .card-head p{color:var(--muted);font-size:14px;line-height:1.55;margin-top:3px}
+
+  .drop{border:2px dashed color-mix(in srgb,var(--teal) 55%,var(--line));border-radius:18px;
+    padding:32px 18px;text-align:center;cursor:pointer;transition:.18s;background:var(--bg-soft)}
+  .drop:hover,.drop.over{border-color:var(--teal);transform:translateY(-1px)}
+  .drop .ic-big{width:58px;height:58px;margin:0 auto 12px;border-radius:18px;display:grid;place-items:center;
+    background:var(--grad);color:#fff;box-shadow:0 10px 22px rgba(13,148,136,.32)}
+  .drop .ic-big svg{width:28px;height:28px}
+  .drop b{display:block;font-size:15.5px}
+  .drop small{color:var(--muted);display:block;margin-top:4px}
+  .row{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}
+
+  .error{display:none;margin-top:16px;padding:13px 16px;border-radius:13px;
+    background:var(--red-soft);border:1px solid color-mix(in srgb,var(--red) 40%,transparent);color:var(--red);
+    font-size:14px;font-weight:600}
+  #result{display:none;margin-top:22px}
+  #result img{width:100%;border-radius:16px;border:1px solid var(--line);display:block}
+  .found{font-size:17px;font-weight:800;margin:16px 0 12px;color:var(--teal-dark)}
+  [data-theme="dark"] .found{color:#5eead4}
+  .item{display:flex;justify-content:space-between;gap:12px;align-items:center;
+    background:var(--bg-soft);border:1px solid var(--line);
+    border-radius:14px;padding:12px 16px;margin-bottom:10px}
+  .item .n{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;
+    background:var(--grad);color:#fff;font-size:13px;font-weight:850}
+  .item .tx{flex:1;min-width:0}
+  .item b{display:block;font-size:14.5px}
+  .item small{color:var(--muted);word-break:break-all}
+  .qty{background:#fef3c7;color:#92400e;font-weight:850;font-size:13px;
+    padding:6px 14px;border-radius:999px;white-space:nowrap}
+  [data-theme="dark"] .qty{background:#3a2a08;color:#fbbf24}
+
+  label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 6px;letter-spacing:.3px}
+  input{width:100%;padding:12px 14px;border-radius:12px;font-size:15px;font-family:inherit;
+    background:var(--bg-soft);border:1px solid var(--line);color:var(--ink);outline:none;transition:border-color .15s}
+  input:focus{border-color:var(--teal)}
+  .label-preview{margin-top:18px;border:1.5px dashed color-mix(in srgb,var(--amber) 60%,var(--line));
+    border-radius:16px;padding:14px;display:flex;gap:14px;align-items:center;background:var(--bg-soft)}
+  .label-preview svg{width:62px;height:62px;flex:none;background:#fff;border-radius:10px;padding:5px}
+  .label-preview b{display:block;font-size:14.5px}
+  .label-preview small{color:var(--muted);font-size:12.5px;line-height:1.5;display:block;margin-top:2px}
+
+  .log-card{margin-bottom:22px}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:14px;min-width:520px}
+  th{text-align:left;color:var(--teal-dark);font-size:12px;letter-spacing:.7px;text-transform:uppercase;
+    padding:10px 8px;border-bottom:2px solid var(--line)}
+  [data-theme="dark"] th{color:#5eead4}
+  td{padding:11px 8px;border-bottom:1px solid var(--line);color:var(--ink)}
+  tr:last-child td{border-bottom:none}
+  .sku-chip{display:inline-block;background:var(--bg-soft);border:1px solid var(--line);
+    font-weight:750;font-size:12.5px;padding:3px 10px;border-radius:999px}
+  .empty{color:var(--muted);padding:16px 0 4px;font-size:14.5px}
+
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding-bottom:8px}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:20px;box-shadow:var(--shadow-sm);transition:transform .16s}
+  .step:hover{transform:translateY(-2px)}
+  .step .n{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;
+    font-weight:850;background:var(--grad);margin-bottom:12px}
+  .step b{display:block;font-size:15.5px;margin-bottom:5px}
+  .step p{color:var(--muted);font-size:13.5px;line-height:1.6}
+
+  footer{text-align:center;color:var(--muted);padding:30px 18px 40px;font-size:13px;line-height:1.7}
+  footer b{color:var(--ink)}
+
+  @media (max-width:900px){
+    .hero{grid-template-columns:1fr;gap:24px;padding-top:30px}
+    .grid{grid-template-columns:1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    .steps{grid-template-columns:1fr}
+    .chip-tech{display:none}
   }
-  .sub { color: #9db8b4; font-size: 17px; max-width: 620px; margin: 0 auto; line-height: 1.55; }
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 30px 0; }
-  .stat, .card {
-    background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09);
-    border-radius: 20px; backdrop-filter: blur(14px);
-  }
-  .stat { padding: 20px; text-align: center; }
-  .stat b { display: block; font-size: 34px; color: #5eead4; }
-  .stat span { color: #9db8b4; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; }
-  .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; align-items: start; }
-  .card { padding: 26px; }
-  .card h2 { font-size: 20px; margin-bottom: 6px; }
-  .card p { color: #9db8b4; font-size: 14px; line-height: 1.55; margin-bottom: 18px; }
-  .drop {
-    border: 2px dashed rgba(94,234,212,.4); border-radius: 16px;
-    padding: 34px 18px; text-align: center; cursor: pointer; transition: .2s;
-    background: rgba(13,148,136,.06);
-  }
-  .drop:hover, .drop.over { border-color: #2dd4bf; background: rgba(13,148,136,.14); }
-  .drop .icon { font-size: 40px; display: block; margin-bottom: 8px; }
-  .drop small { color: #9db8b4; }
-  .row { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
-  button, .btn {
-    border: none; cursor: pointer; border-radius: 12px; padding: 13px 22px;
-    font-size: 15px; font-weight: 700; text-decoration: none; display: inline-block;
-    transition: transform .15s, box-shadow .15s;
-  }
-  button:hover, .btn:hover { transform: translateY(-2px); }
-  .primary { background: linear-gradient(92deg, #14b8a6, #0d9488); color: #fff; box-shadow: 0 10px 26px rgba(20,184,166,.35); }
-  .amber { background: linear-gradient(92deg, #f59e0b, #d97706); color: #fff; box-shadow: 0 10px 26px rgba(245,158,11,.3); }
-  .ghost { background: rgba(255,255,255,.07); color: #e8f4f2; border: 1px solid rgba(255,255,255,.14); }
-  button:disabled { opacity: .55; cursor: wait; transform: none; }
-  #result { display: none; margin-top: 22px; }
-  #result img { width: 100%; border-radius: 14px; border: 1px solid rgba(255,255,255,.12); }
-  .found { font-size: 18px; font-weight: 700; margin: 16px 0 10px; color: #5eead4; }
-  .item {
-    display: flex; justify-content: space-between; gap: 12px; align-items: center;
-    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08);
-    border-radius: 12px; padding: 12px 16px; margin-bottom: 10px;
-  }
-  .item b { display: block; }
-  .item small { color: #9db8b4; word-break: break-all; }
-  .qty {
-    background: rgba(245,158,11,.16); color: #fbbf24; font-weight: 800;
-    padding: 6px 14px; border-radius: 999px; white-space: nowrap;
-  }
-  label { display: block; font-size: 13px; color: #9db8b4; margin: 14px 0 6px; letter-spacing: .5px; }
-  input {
-    width: 100%; padding: 12px 14px; border-radius: 11px; font-size: 15px;
-    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); color: #fff;
-    outline: none;
-  }
-  input:focus { border-color: #2dd4bf; }
-  .full { width: 100%; margin-top: 20px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th { text-align: left; color: #5eead4; padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,.12); }
-  td { padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,.06); color: #cfe3e0; }
-  .empty { color: #9db8b4; padding: 18px 0 4px; }
-  .error {
-    display: none; margin-top: 16px; padding: 13px 16px; border-radius: 12px;
-    background: rgba(220,38,38,.14); border: 1px solid rgba(248,113,113,.4); color: #fca5a5;
-  }
-  footer { text-align: center; color: #6b8580; margin-top: 44px; font-size: 13px; }
-  @media (max-width: 820px) {
-    .grid { grid-template-columns: 1fr; }
-    .stats { grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-    .stat b { font-size: 24px; }
+  @media (max-width:480px){
+    .stats{grid-template-columns:1fr 1fr;gap:10px}
+    .stat{padding:14px;gap:10px}
+    .stat b{font-size:22px}
+    .stat .ic{width:38px;height:38px;border-radius:11px}
+    .card{padding:20px}
+    .row .btn{flex:1}
+    .qr-label svg{width:48px;height:48px}
+    .qr-label b{font-size:11px}
   }
 </style>
 </head>
 <body>
-<div class="glow g1"></div><div class="glow g2"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d9488"/><stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">
+      <img src="/static/favicon.svg" alt="StockScan logo">
+      <span><b>StockScan</b><span>QR Inventory Scanner</span></span>
+    </a>
+    <div class="top-actions">
+      <span class="chip-tech">Computer Vision · OpenCV</span>
+      <button class="theme-btn" id="themeBtn" aria-label="Toggle dark mode">
+        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
 <div class="wrap">
-  <header>
-    <span class="badge">Computer Vision · OpenCV</span>
-    <h1>StockScan</h1>
-    <p class="sub">One shelf photo in. Every QR stock label read, logged plus ready to export. No scanner gun needed.</p>
-  </header>
+  <section class="hero">
+    <div>
+      <span class="eyebrow"><i></i>Smart stock counting</span>
+      <h1>One shelf photo.<br><span class="grad">Every label counted.</span></h1>
+      <p class="lead">Upload one photo of a shelf. StockScan reads every QR stock label in it, marks each one with a numbered box, then saves the items to your stock log. No scanner gun needed.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#scan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M3 12h18"/></svg>
+          Scan a shelf
+        </a>
+        <button class="btn btn-amber" id="heroDemoBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 5v14l11-7z"/></svg>
+          Try the demo shelf
+        </button>
+      </div>
+      <div class="trust">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>Multi-code scanning</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>Printable QR labels</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>CSV stock export</span>
+      </div>
+    </div>
+
+    <div class="shelf-card" aria-hidden="true">
+      <div class="shelf-head"><b>Shelf A · Live scan preview</b><span><i></i>3 labels found</span></div>
+      <div class="shelf-stage">
+        <span class="corner c-tl"></span><span class="corner c-tr"></span>
+        <span class="corner c-bl"></span><span class="corner c-br"></span>
+        <div class="label-row">
+          <div class="qr-label"><span class="num">1</span>
+            <svg viewBox="0 0 64 64"><rect width="64" height="64" fill="#fff"/><g fill="#0b3b36"><rect x="6" y="6" width="16" height="16" rx="2"/><rect x="42" y="6" width="16" height="16" rx="2"/><rect x="6" y="42" width="16" height="16" rx="2"/></g><g fill="#fff"><rect x="11" y="11" width="6" height="6"/><rect x="47" y="11" width="6" height="6"/><rect x="11" y="47" width="6" height="6"/></g><g fill="#0b3b36"><rect x="28" y="8" width="6" height="6"/><rect x="28" y="20" width="6" height="6"/><rect x="8" y="28" width="6" height="6"/><rect x="20" y="28" width="6" height="6"/><rect x="34" y="34" width="7" height="7"/><rect x="47" y="30" width="6" height="6"/><rect x="30" y="47" width="6" height="6"/><rect x="44" y="44" width="7" height="7"/><rect x="52" y="52" width="6" height="6"/></g></svg>
+            <b>Notebook A5</b><small>SKU-101</small><span class="q">Qty 24</span>
+          </div>
+          <div class="qr-label"><span class="num">2</span>
+            <svg viewBox="0 0 64 64"><rect width="64" height="64" fill="#fff"/><g fill="#0b3b36"><rect x="6" y="6" width="16" height="16" rx="2"/><rect x="42" y="6" width="16" height="16" rx="2"/><rect x="6" y="42" width="16" height="16" rx="2"/></g><g fill="#fff"><rect x="11" y="11" width="6" height="6"/><rect x="47" y="11" width="6" height="6"/><rect x="11" y="47" width="6" height="6"/></g><g fill="#0b3b36"><rect x="30" y="10" width="6" height="6"/><rect x="26" y="24" width="7" height="7"/><rect x="10" y="30" width="6" height="6"/><rect x="40" y="28" width="6" height="6"/><rect x="50" y="38" width="7" height="7"/><rect x="28" y="42" width="6" height="6"/><rect x="40" y="50" width="6" height="6"/><rect x="52" y="52" width="6" height="6"/></g></svg>
+            <b>Ball Pen Blue</b><small>SKU-204</small><span class="q">Qty 120</span>
+          </div>
+          <div class="qr-label"><span class="num">3</span>
+            <svg viewBox="0 0 64 64"><rect width="64" height="64" fill="#fff"/><g fill="#0b3b36"><rect x="6" y="6" width="16" height="16" rx="2"/><rect x="42" y="6" width="16" height="16" rx="2"/><rect x="6" y="42" width="16" height="16" rx="2"/></g><g fill="#fff"><rect x="11" y="11" width="6" height="6"/><rect x="47" y="11" width="6" height="6"/><rect x="11" y="47" width="6" height="6"/></g><g fill="#0b3b36"><rect x="26" y="8" width="7" height="7"/><rect x="28" y="22" width="6" height="6"/><rect x="12" y="28" width="6" height="6"/><rect x="36" y="30" width="7" height="7"/><rect x="50" y="32" width="6" height="6"/><rect x="30" y="44" width="6" height="6"/><rect x="44" y="46" width="7" height="7"/><rect x="52" y="54" width="5" height="5"/></g></svg>
+            <b>USB Cable 1m</b><small>SKU-317</small><span class="q">Qty 48</span>
+          </div>
+        </div>
+        <div class="shelf-line"></div>
+      </div>
+      <div class="shelf-foot"><span>Whole shelf logged from <b>one photo</b></span><span>Ready for CSV export</span></div>
+    </div>
+  </section>
 
   <section class="stats">
-    <div class="stat"><b id="statTotal">0</b><span>Labels scanned</span></div>
-    <div class="stat"><b id="statSku">0</b><span>Unique SKUs</span></div>
-    <div class="stat"><b id="statLast">—</b><span>Found in last photo</span></div>
+    <div class="stat">
+      <span class="ic ic-teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg></span>
+      <span><b id="statTotal">0</b><span>Labels scanned</span></span>
+    </div>
+    <div class="stat">
+      <span class="ic ic-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span>
+      <span><b id="statSku">0</b><span>Unique SKUs</span></span>
+    </div>
+    <div class="stat">
+      <span class="ic ic-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
+      <span><b id="statLast">—</b><span>Found in last photo</span></span>
+    </div>
+    <div class="stat">
+      <span class="ring-wrap">
+        <svg width="58" height="58" viewBox="0 0 58 58">
+          <circle class="ring-bg" cx="29" cy="29" r="24" fill="none" stroke-width="7"/>
+          <circle class="ring-fg" id="ringFg" cx="29" cy="29" r="24" fill="none" stroke-width="7"
+                  stroke-dasharray="150.8" stroke-dashoffset="150.8"/>
+        </svg>
+        <b id="ringPct">0%</b>
+      </span>
+      <span><b id="ringLabel" style="font-size:19px;padding-top:4px">Stock mix</b><span>Unique share of scans</span></span>
+    </div>
   </section>
 
   <div class="grid">
-    <section class="card">
-      <h2>Scan a shelf photo</h2>
-      <p>Upload a photo that shows one or many QR labels. StockScan finds each code, draws a numbered box around it, then saves the item to your stock log.</p>
+    <section class="card" id="scan">
+      <div class="card-head">
+        <span class="ic ic-teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M3 12h18"/></svg></span>
+        <div>
+          <h2>Scan a shelf photo</h2>
+          <p>Upload a photo that shows one or many QR labels. StockScan finds each code, draws a numbered box around it, then saves the item to your stock log.</p>
+        </div>
+      </div>
       <div class="drop" id="drop">
-        <span class="icon">▦</span>
-        <b id="dropText">Drop a photo here or click to choose</b><br>
+        <span class="ic-big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 21v.01M18 18h3v3h-3z"/></svg></span>
+        <b id="dropText">Drop a photo here or click to choose</b>
         <small>JPG or PNG · up to 12 MB</small>
       </div>
       <input type="file" id="photo" accept="image/*" hidden>
       <div class="row">
-        <button class="primary" id="scanBtn">Scan photo</button>
-        <button class="amber" id="demoBtn">Try the demo shelf</button>
+        <button class="btn btn-primary" id="scanBtn">Scan photo</button>
+        <button class="btn btn-amber" id="demoBtn">Try the demo shelf</button>
       </div>
       <div class="error" id="error"></div>
       <div id="result">
@@ -134,40 +350,74 @@
       </div>
     </section>
 
-    <div>
-      <section class="card">
-        <h2>Print a stock label</h2>
-        <p>Make a fresh QR label for new stock. Print it, stick it on the box, then scan it back in later.</p>
-        <form id="labelForm">
-          <label for="sku">SKU</label>
-          <input id="sku" name="sku" placeholder="SKU-101" required>
-          <label for="name">Item name</label>
-          <input id="name" name="name" placeholder="Notebook A5" required>
-          <label for="qty">Quantity</label>
-          <input id="qty" name="qty" type="number" min="1" placeholder="24" required>
-          <button class="primary full" type="submit">Download label PNG</button>
-        </form>
-      </section>
-
-      <section class="card" style="margin-top:20px">
-        <h2>Stock log</h2>
-        <p>Everything scanned so far, newest first.</p>
-        <div id="history"><p class="empty">Nothing scanned yet. Try the demo shelf.</p></div>
-        <div class="row">
-          <a class="btn ghost" href="/export.csv">Export CSV</a>
-          <button class="ghost" id="refreshBtn">Refresh</button>
+    <section class="card">
+      <div class="card-head">
+        <span class="ic ic-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20.6 13.4L11 3H4v7l9.6 10.4a2 2 0 0 0 2.8 0l4.2-4.2a2 2 0 0 0 0-2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></span>
+        <div>
+          <h2>Print a stock label</h2>
+          <p>Make a fresh QR label for new stock. Print it, stick it on the box, then scan it back in later.</p>
         </div>
-      </section>
-    </div>
+      </div>
+      <form id="labelForm">
+        <label for="sku">SKU</label>
+        <input id="sku" name="sku" placeholder="SKU-101" required>
+        <label for="name">Item name</label>
+        <input id="name" name="name" placeholder="Notebook A5" required>
+        <label for="qty">Quantity</label>
+        <input id="qty" name="qty" type="number" min="1" placeholder="24" required>
+        <div class="label-preview">
+          <svg viewBox="0 0 64 64"><rect width="64" height="64" fill="#fff"/><g fill="#0b3b36"><rect x="6" y="6" width="16" height="16" rx="2"/><rect x="42" y="6" width="16" height="16" rx="2"/><rect x="6" y="42" width="16" height="16" rx="2"/></g><g fill="#fff"><rect x="11" y="11" width="6" height="6"/><rect x="47" y="11" width="6" height="6"/><rect x="11" y="47" width="6" height="6"/></g><g fill="#0b3b36"><rect x="28" y="10" width="6" height="6"/><rect x="30" y="24" width="7" height="7"/><rect x="10" y="30" width="6" height="6"/><rect x="42" y="30" width="6" height="6"/><rect x="50" y="42" width="7" height="7"/><rect x="28" y="46" width="6" height="6"/><rect x="42" y="52" width="6" height="6"/></g></svg>
+          <span><b id="previewTitle">Your label preview</b>
+          <small id="previewText">Fill in the fields above. The downloaded PNG carries the SKU, item name plus quantity in one code.</small></span>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" style="margin-top:18px">Download label PNG</button>
+      </form>
+    </section>
   </div>
 
-  <footer>StockScan · Flask + OpenCV + SQLite · Built by Ashna Irfan</footer>
+  <section class="card log-card">
+    <div class="card-head">
+      <span class="ic ic-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
+      <div>
+        <h2>Stock log</h2>
+        <p>Everything scanned so far, newest first. Export the full log as CSV for Excel or Sheets.</p>
+      </div>
+    </div>
+    <div id="history"><p class="empty">Nothing scanned yet. Try the demo shelf.</p></div>
+    <div class="row">
+      <a class="btn btn-ghost" href="/export.csv">Export CSV</a>
+      <button class="btn btn-ghost" id="refreshBtn">Refresh</button>
+    </div>
+  </section>
+
+  <section class="steps">
+    <div class="step"><span class="n">1</span><b>Take one photo</b>
+      <p>Point your phone at the shelf. Every QR label in the frame counts, so there is no need to scan boxes one by one.</p></div>
+    <div class="step"><span class="n">2</span><b>OpenCV reads the labels</b>
+      <p>The detector finds each code in the photo. Stock payloads split into SKU, item name plus quantity on their own.</p></div>
+    <div class="step"><span class="n">3</span><b>Log plus export</b>
+      <p>Results land in the SQLite stock log with their scan time. One click exports the whole list as a CSV file.</p></div>
+  </section>
 </div>
+
+<footer>
+  <b>StockScan</b> · Flask + OpenCV + SQLite<br>
+  Built by Ashna Irfan · Computer Vision project five
+</footer>
 
 <script>
 const $ = id => document.getElementById(id);
 const drop = $("drop"), photo = $("photo");
 let chosen = null;
+
+/* Theme toggle, remembered on this device */
+const savedTheme = localStorage.getItem("stockscan-theme");
+if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+$("themeBtn").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem("stockscan-theme", next);
+});
 
 drop.addEventListener("click", () => photo.click());
 photo.addEventListener("change", () => setFile(photo.files[0]));
@@ -193,7 +443,7 @@ function showError(msg) {
 
 async function runScan(url, body) {
   showError("");
-  $("scanBtn").disabled = $("demoBtn").disabled = true;
+  $("scanBtn").disabled = $("demoBtn").disabled = $("heroDemoBtn").disabled = true;
   try {
     const res = await fetch(url, { method: "POST", body });
     const data = await res.json();
@@ -206,15 +456,17 @@ async function runScan(url, body) {
       : `Found ${data.count} label${data.count === 1 ? "" : "s"} in this photo`;
     $("items").innerHTML = data.items.map((item, i) => `
       <div class="item">
-        <div><b>${i + 1}. ${escapeHtml(item.name)}</b>
+        <span class="n">${i + 1}</span>
+        <div class="tx"><b>${escapeHtml(item.name)}</b>
         <small>${escapeHtml(item.sku || item.data)}</small></div>
         ${item.qty ? `<span class="qty">Qty ${escapeHtml(item.qty)}</span>` : ""}
       </div>`).join("");
+    $("result").scrollIntoView({ behavior: "smooth", block: "nearest" });
     loadHistory();
   } catch (err) {
     showError(err.message);
   } finally {
-    $("scanBtn").disabled = $("demoBtn").disabled = false;
+    $("scanBtn").disabled = $("demoBtn").disabled = $("heroDemoBtn").disabled = false;
   }
 }
 
@@ -225,6 +477,20 @@ $("scanBtn").addEventListener("click", () => {
   runScan("/scan", body);
 });
 $("demoBtn").addEventListener("click", () => runScan("/demo"));
+$("heroDemoBtn").addEventListener("click", () => {
+  document.getElementById("scan").scrollIntoView({ behavior: "smooth" });
+  runScan("/demo");
+});
+
+/* Live label preview text */
+function updatePreview() {
+  const sku = $("sku").value.trim(), name = $("name").value.trim(), qty = $("qty").value.trim();
+  $("previewTitle").textContent = name || "Your label preview";
+  $("previewText").textContent = (sku || name || qty)
+    ? `${sku || "SKU"} · Qty ${qty || "—"} · ready to print plus stick on the box.`
+    : "Fill in the fields above. The downloaded PNG carries the SKU, item name plus quantity in one code.";
+}
+["sku", "name", "qty"].forEach(id => $(id).addEventListener("input", updatePreview));
 
 $("labelForm").addEventListener("submit", async ev => {
   ev.preventDefault();
@@ -248,14 +514,17 @@ async function loadHistory() {
   const data = await (await fetch("/history")).json();
   $("statTotal").textContent = data.total;
   $("statSku").textContent = data.unique_skus;
+  const pct = data.total ? Math.round(data.unique_skus / data.total * 100) : 0;
+  $("ringPct").textContent = pct + "%";
+  $("ringFg").style.strokeDashoffset = (150.8 * (1 - pct / 100)).toFixed(1);
   if (!data.rows.length) return;
-  $("history").innerHTML = `<table>
+  $("history").innerHTML = `<div class="table-wrap"><table>
     <tr><th>SKU</th><th>Item</th><th>Qty</th><th>Scanned</th></tr>
     ${data.rows.slice(0, 8).map(r => `<tr>
-      <td>${escapeHtml(r.sku || "—")}</td><td>${escapeHtml(r.name)}</td>
+      <td><span class="sku-chip">${escapeHtml(r.sku || "—")}</span></td><td>${escapeHtml(r.name)}</td>
       <td>${escapeHtml(r.qty || "—")}</td><td>${escapeHtml(r.scanned_at)}</td>
     </tr>`).join("")}
-  </table>`;
+  </table></div>`;
 }
 $("refreshBtn").addEventListener("click", loadHistory);
 loadHistory();
