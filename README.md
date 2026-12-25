@@ -15,6 +15,7 @@ Small shops usually count stock by hand or with a scanner gun that reads one lab
 - **CSV export** — download the full stock log for Excel or Sheets
 - **One-click demo** — a built-in demo shelf with three labels to try instantly
 - **Any QR code works** — plain text codes plus link codes are shown too
+- **Polished dashboard** — light warehouse theme with a shelf scan preview, icon stat cards, a stock mix ring plus a dark mode toggle
 
 ## How it works
 
@@ -47,6 +48,8 @@ Then open http://127.0.0.1:5000 in your browser. Click **Try the demo shelf** to
 stock-scan-qr-inventory/
 ├── app.py              # Flask routes plus SQLite stock log
 ├── qr_engine.py        # QR detection, label maker, demo shelf
+├── static/
+│   └── favicon.svg     # QR label favicon
 ├── templates/
 │   └── index.html      # Single-page interface
 ├── tests/
